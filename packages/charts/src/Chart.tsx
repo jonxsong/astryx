@@ -189,6 +189,12 @@ const useLinkWarnings: (markLinks: MarkLinks | undefined) => void =
     ? function useLinkWarningsInDevelopment(markLinks) {
         const bandLinkWarning = markLinks?.warnings.get('band');
         useDevWarning('Chart', bandLinkWarning ?? '', bandLinkWarning != null);
+        const errorBarLinkWarning = markLinks?.warnings.get('errorBar');
+        useDevWarning(
+          'Chart',
+          errorBarLinkWarning ?? '',
+          errorBarLinkWarning != null,
+        );
       }
     : function skipLinkWarnings() {};
 
