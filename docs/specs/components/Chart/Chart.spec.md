@@ -16,7 +16,7 @@ verified_by:
     packages/charts/src/marks/marks.test.tsx,
     apps/storybook/stories/charts/Chart.stories.tsx,
   ]
-modules: []
+modules: [module:Chart/referenceLine]
 families: []
 design_specs: []
 architecture:
