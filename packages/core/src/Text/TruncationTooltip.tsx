@@ -5,10 +5,9 @@
 /**
  * @file TruncationTooltip.tsx
  * @input A truncated element's ref, its full text and the tooltip placement
- * @output Exports `useTruncationTooltipInterest`, which loads the Tooltip
- *   module once text is truncated, or after the page's first paint for text
- *   that measures on interest, and tracks the first hover, tap or focus on it,
- *   and `TruncationTooltip`, the Tooltip that mounts on that interaction
+ * @output Exports `useTruncationTooltipInterest`, which tracks the first
+ *   hover, tap or focus on truncated text, and `TruncationTooltip`, the
+ *   Tooltip that mounts on that interaction
  * @position Shared by Text, Heading and Lab's LineClamp (through Core's internal
  *   line-clamp entry). Until the first interaction a page of
  *   truncated text mounts no tooltip layers, and the tooltip that then mounts
@@ -26,8 +25,7 @@ import {
   type RefObject,
 } from 'react';
 import type {LayerPlacement} from '../Layer';
-import {createModuleLoader} from '../utils/moduleLoader';
-import type {UndescribedTooltip as UndescribedTooltipType} from '../Tooltip/Tooltip';
+import {UndescribedTooltip} from '../Tooltip/Tooltip';
 import {holdMouseMoves, isMouseMove} from '../utils/inputStream';
 import {useTapRecognizer} from '../Layer/gestureCounter';
 import {isElement} from '../utils/nodeType';
@@ -36,32 +34,9 @@ import {
   type TooltipPresentInterestState,
 } from '../Tooltip/tooltipPresentInterest';
 
-type UndescribedTooltipComponent = typeof UndescribedTooltipType;
-
-// The Tooltip module. Once loaded, a tooltip renders from it at once: no
-// boundary suspends, so the first hover's delay starts on the hover.
-const tooltipModule = createModuleLoader(
-  async () => import('../Tooltip/Tooltip'),
-);
-
-// The page's texts share one preload. It waits a frame and a task for the
-// paint, then loads the module once. The shared loader keeps no failed load,
-// so the next text tries again.
-const afterPaintModule = createModuleLoader(async () => {
-  await new Promise<void>(resolve => {
-    requestAnimationFrame(() => {
-      setTimeout(resolve, 0);
-    });
-  });
-  return tooltipModule.load();
-});
-const loadAfterNextPaint = afterPaintModule.load;
-
 export interface TruncationTooltipInterest {
   /** Whether a hover, tap or focus has reached the element. It stays true. */
   readonly isWanted: boolean;
-  /** The tooltip component, once its module has loaded. */
-  readonly tooltip: UndescribedTooltipComponent | null;
   /** The interaction that mounted the tooltip, until the tooltip reads it. */
   readonly interestRef: RefObject<TooltipPresentInterestState>;
   readonly onPointerMove: (event: PointerEvent<HTMLElement>) => void;
@@ -90,33 +65,6 @@ export function useTruncationTooltipInterest(
   elementRef?: RefObject<HTMLElement | null>,
 ): TruncationTooltipInterest {
   const [isWanted, setIsWanted] = useState(false);
-  const [tooltip, setTooltip] = useState<UndescribedTooltipComponent | null>(
-    () => tooltipModule.loaded()?.UndescribedTooltip ?? null,
-  );
-  // Syncs with the module loader: truncated text loads the Tooltip module, so
-  // the first interaction mounts the tooltip at once. Text that measures on
-  // interest has no answer yet. It joins the page's one after-paint preload,
-  // so the page shows first, and a hover never hurries the load.
-  useEffect(() => {
-    if ((!isEnabled && measure == null) || tooltip != null) {
-      return;
-    }
-    let isCurrent = true;
-    const show = (loaded: {
-      UndescribedTooltip: UndescribedTooltipComponent;
-    }) => {
-      if (isCurrent) {
-        setTooltip(() => loaded.UndescribedTooltip);
-      }
-    };
-    (measure == null ? tooltipModule.load() : loadAfterNextPaint()).then(
-      show,
-      () => {},
-    );
-    return () => {
-      isCurrent = false;
-    };
-  }, [isEnabled, measure, tooltip]);
   const interestRef = useRef<TooltipPresentInterestState>({
     interest: null,
     tapEvent: null,
@@ -229,7 +177,6 @@ export function useTruncationTooltipInterest(
   const onBlur = useCallback(() => forget('focus'), [forget]);
   return {
     isWanted,
-    tooltip,
     interestRef,
     onPointerMove,
     onPointerLeave,
@@ -254,15 +201,13 @@ export function TruncationTooltip({
   placement: LayerPlacement;
   interest: TruncationTooltipInterest;
 }): ReactNode {
-  // A first interaction before the module loads mounts the tooltip once it
-  // has: the interaction is held until the tooltip reads it.
-  const Tooltip = interest.tooltip;
-  if (Tooltip == null) {
-    return null;
-  }
   return (
     <TooltipPresentInterestContext value={interest.interestRef}>
-      <Tooltip anchorRef={anchorRef} content={content} placement={placement} />
+      <UndescribedTooltip
+        anchorRef={anchorRef}
+        content={content}
+        placement={placement}
+      />
     </TooltipPresentInterestContext>
   );
 }

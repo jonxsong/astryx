@@ -8,9 +8,7 @@
  *   cut short, and the focused element
  * @output Exports `cutTextFor`, which measures that text, and
  *   `UndescribedTooltip`, which shows it in full
- * @position Loaded by Text/cutTextOnKeyboardFocus.tsx after the page's first
- *   paint, so neither the measurement nor the tooltip is in a page's first
- *   load
+ * @position Used by Text/cutTextOnKeyboardFocus.tsx
  */
 
 import type {RefObject} from 'react';
