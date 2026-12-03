@@ -1,0 +1,54 @@
+# Scratch only (CI&R ask 12/03 06:43Z (#12410 card stills)): branded-Chrome
+# stills for a card's two options. Push-only, deleted after the run. Not for merge.
+name: Scratch Chrome stills (12410 card)
+on:
+  push:
+    branches: [scratch/chrome-stills-12410-card]
+permissions:
+  contents: read
+jobs:
+  stills:
+    runs-on: macos-15
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: A-5fd30c0e
+            sha: 5fd30c0e178df0d63eb7d5172594025c4b3df5bb
+          - label: B-6e51074b
+            sha: 6e51074b9e14f7a215f09ce6fb0cb0b221549fb1
+          - label: today-0ff348c0
+            sha: 0ff348c03fbdbc8160a999964493c8957a95bc8c
+    steps:
+      - name: Check out the target
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
+      - name: Check out the scratch tools
+        uses: actions/checkout@v4
+        with:
+          path: stills-tools
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "${{ matrix.sha }}"
+      - name: Setup Node and pnpm
+        uses: ./.github/actions/setup
+      - name: Build packages and Storybook
+        run: node .github/scripts/build-packages-and-storybook.mjs
+      - name: Install branded Chrome
+        run: npx playwright install chrome
+      - name: Capture
+        run: |
+          set -euo pipefail
+          (cd apps/storybook/dist && python3 -m http.server 6070 >/dev/null 2>&1 &)
+          sleep 3
+          cp stills-tools/.stills/capture.mjs ./capture-stills.mjs
+          node capture-stills.mjs http://127.0.0.1:6070 "${{ matrix.label }}" "$RUNNER_TEMP/stills"
+          echo "${{ matrix.label }} ${{ matrix.sha }}" > "$RUNNER_TEMP/stills/sha-${{ matrix.label }}.txt"
+          "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --version >> "$RUNNER_TEMP/stills/sha-${{ matrix.label }}.txt" || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stills-${{ matrix.label }}
+          path: ${{ runner.temp }}/stills
+          retention-days: 30
